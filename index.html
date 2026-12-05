@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Répertoire des Âmes — Panthéon des Voies</title>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Crimson+Text:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<style>
+:root{--void:#080610;--surface:#14102A;--panel:#1A1530;--border:#2E2550;--gold:#C9A84C;--gold-l:#E8C96A;--gold-d:#7A5E1A;--vio:#7F77DD;--vio-l:#AFA9EC;--vio-d:#3C3489;--text:#E8E4F4;--dim:#9B96B8;--faint:#514D6E;--red:#E07070;--green:#70C080}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--void);color:var(--text);font-family:'Crimson Text',Georgia,serif;min-height:100vh}
+#stars{position:fixed;inset:0;pointer-events:none;z-index:0}
+.star{position:absolute;border-radius:50%;background:#fff;animation:tw var(--d,3s) var(--dl,0s) infinite alternate}
+@keyframes tw{from{opacity:.06}to{opacity:.5}}
+header{position:relative;z-index:1;text-align:center;padding:2.2rem 1.25rem .5rem}
+.eyebrow{font-family:'Cinzel',serif;font-size:10px;letter-spacing:.25em;text-transform:uppercase;color:var(--gold)}
+h1{font-family:'Cinzel',serif;font-size:clamp(24px,5.5vw,44px);background:linear-gradient(135deg,var(--gold-l),var(--vio-l),var(--gold));-webkit-background-clip:text;-webkit-text-fill-color:transparent;margin:.3rem 0}
+header p{font-style:italic;color:var(--dim)}
+main{position:relative;z-index:1;max-width:1000px;margin:0 auto;padding:1rem 1.25rem 3rem}
+.bar{display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:.5rem;margin-bottom:.7rem}
+.tools{display:flex;gap:.5rem;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-bottom:1rem}
+input,select,textarea{width:100%;background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:.55rem .75rem;color:var(--text);font-family:'Crimson Text',serif;font-size:15px;outline:none}
+input:focus,select:focus,textarea:focus{border-color:var(--vio)}
+select option{background:var(--surface)}
+textarea{min-height:80px;resize:vertical}
+label{display:block;font-family:'Cinzel',serif;font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--vio-l);margin:.75rem 0 .3rem}
+.btn{font-family:'Cinzel',serif;font-size:10px;letter-spacing:.08em;text-transform:uppercase;padding:.5rem 1rem;border-radius:8px;border:none;background:linear-gradient(135deg,var(--vio-d),var(--vio));color:#fff;cursor:pointer}
+.btn.ghost{background:none;border:1px solid var(--border);color:var(--dim)}
+.btn.danger{background:none;border:1px solid #8B2020;color:var(--red)}
+.count{font-size:13px;color:var(--faint);font-style:italic}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:.8rem;align-items:start}
+.card{background:var(--panel);border:1px solid var(--border);border-radius:14px;overflow:hidden;transition:border-color .2s}
+.card:hover{border-color:var(--gold-d)}
+.head{display:flex;gap:.75rem;padding:.8rem;cursor:pointer;align-items:center}
+.ph{width:58px;height:58px;border-radius:50%;flex-shrink:0;background:var(--surface);border:1px solid var(--gold-d);object-fit:cover;display:flex;align-items:center;justify-content:center;font-size:24px}
+.nom{font-family:'Cinzel',serif;font-size:14px;color:var(--gold);line-height:1.2}
+.sub{font-size:12px;color:var(--faint);font-style:italic}
+.tags{display:flex;gap:.3rem;flex-wrap:wrap;margin-top:.3rem}
+.tag{font-family:'Cinzel',serif;font-size:8px;letter-spacing:.08em;text-transform:uppercase;padding:.15rem .5rem;border-radius:99px;border:1px solid var(--border);color:var(--vio-l)}
+.tag.vivant{color:var(--green);border-color:#1A5C2A}.tag.mort{color:var(--red);border-color:#8B2020}.tag.disparu,.tag.veille{color:var(--dim)}
+.body{display:none;padding:0 .9rem .9rem;border-top:1px solid var(--border)}
+.card.open .body{display:block}
+.desc{font-size:15px;color:var(--dim);line-height:1.65;margin:.7rem 0;white-space:pre-wrap}
+.stat{margin:.5rem 0}
+.stat span{font-family:'Cinzel',serif;font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);display:flex;justify-content:space-between}
+.track{height:6px;background:var(--surface);border-radius:3px;margin-top:.25rem;overflow:hidden}
+.fill{height:100%;border-radius:3px}
+.fill.luc{background:linear-gradient(90deg,var(--vio-d),var(--vio-l))}.fill.con{background:linear-gradient(90deg,var(--gold-d),var(--gold-l))}
+.row{display:flex;gap:.5rem;margin-top:.7rem;flex-wrap:wrap}
+.empty{text-align:center;color:var(--faint);font-style:italic;padding:2rem;grid-column:1/-1}
+.banner{background:rgba(201,168,76,.1);border:1px solid var(--gold-d);color:var(--gold-l);border-radius:10px;padding:.55rem .9rem;font-size:13px;margin-bottom:.8rem}
+.overlay{display:none;position:fixed;inset:0;background:rgba(8,6,16,.93);z-index:50;align-items:center;justify-content:center;padding:1rem}
+.overlay.on{display:flex}
+.modal{background:var(--panel);border:1px solid var(--vio);border-radius:16px;padding:1.4rem;max-width:520px;width:100%;max-height:92vh;overflow:auto}
+.modal h2{font-family:'Cinzel',serif;font-size:16px;color:var(--gold)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:.6rem}
+.pre{width:80px;height:80px;border-radius:50%;object-fit:cover;border:1px solid var(--gold-d);background:var(--surface)}
+input[type=range]{padding:0;accent-color:var(--vio)}
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--gold-l);color:#080610;padding:.55rem 1.2rem;border-radius:8px;font-family:'Cinzel',serif;font-size:12px;display:none;z-index:99}
+.adm{position:fixed;top:12px;right:12px;z-index:5}
+@media(max-width:620px){.bar,.two{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div id="stars"></div>
+<button class="btn ghost adm" id="adm">⚙️ Admin</button>
+<header>
+  <p class="eyebrow">Axiøm · Archives du Panthéon</p>
+  <h1>Répertoire des Âmes</h1>
+  <p>Chaque être a sa fiche. Peu savent tout lire.</p>
+</header>
+<main>
+  <div id="banner"></div>
+  <div class="bar">
+    <input id="q" placeholder="🔍 Rechercher par nom ou joueur…">
+    <select id="fv"></select><select id="fr"></select><select id="fs"></select>
+  </div>
+  <div class="tools">
+    <span class="count" id="count"></span>
+    <div class="row" style="margin:0">
+      <button class="btn ghost" id="fold">Tout déplier</button>
+      <button class="btn" id="add" style="display:none">+ Nouvelle fiche</button>
+    </div>
+  </div>
+  <div class="grid" id="grid"></div>
+</main>
+
+<div class="overlay" id="login"><div class="modal" style="max-width:340px">
+  <h2>Accès Admin</h2><label>Mot de passe</label><input type="password" id="pwd">
+  <div class="row"><button class="btn" id="pgo">Entrer</button><button class="btn ghost" id="pno">Annuler</button></div>
+</div></div>
+
+<div class="overlay" id="ed"><div class="modal">
+  <h2 id="ed-t">Fiche</h2>
+  <div class="row" style="align-items:center"><img class="pre" id="pre" alt=""><div><input type="file" id="file" accept="image/*"><button class="btn ghost" id="rmph" style="margin-top:.4rem">Retirer la photo</button></div></div>
+  <div class="two"><div><label>Nom du personnage *</label><input id="e-nom"></div><div><label>Joueur·se</label><input id="e-joueur"></div></div>
+  <div class="two"><div><label>Voie</label><select id="e-voie"></select></div><div><label>Royaume</label><select id="e-roy"></select></div></div>
+  <label>Statut</label><select id="e-st"></select>
+  <label>Description</label><textarea id="e-desc" placeholder="Apparence, caractère, histoire courte…"></textarea>
+  <label>Lucidité : <b id="v-luc">0</b></label><input type="range" id="e-luc" min="0" max="100" value="0">
+  <label>Connaissance du lore : <b id="v-con">0</b></label><input type="range" id="e-con" min="0" max="100" value="0">
+  <div class="row"><button class="btn" id="e-save">Enregistrer</button><button class="btn ghost" id="e-cancel">Annuler</button></div>
+</div></div>
+<div id="toast"></div>
+
+<script>
+// ═════ CONFIG ═════
+const BIN_ID = '6b1484d29ae09061bb9a62b8';
+const API_KEY = '$2a$10$iIX4JUFdRfmAJPc/nhnH.uDQElSUWwDLF2fze9thV5nsNpZfqaGSm';
+const ADMIN = 'fromage';
+const LK = 'repertoire_persos_v1';
+const VOIES = ['Destruction','Abondance','Nihilité','Allégresse','Harmonie','Érudition','Propagation','Chasse','Beauté','Souvenir','Énigmata','Voracité','Permanence','Équilibre','Préservation','Conflit','Sans éclat','Inconnue'];
+const ROYS = ['Axiøm','Akropis','All Pink','Sugar Land','Falconia','Concordia','Mujiland','Atlantis','The Circcus',"L'Essaim",'Empire Lunaire','Jardin de la Mémoire','Entre-Terre','Herakhet','Aucun'];
+const STATS = {vivant:'Vivant·e',mort:'Mort·e',disparu:'Disparu·e',veille:'En veille'};
+const URL = 'https://api.jsonbin.io/v3/b/' + BIN_ID;
+let db = {persos:[]}, isAdmin = false, editId = null, photo = '', open = new Set(), allOpen = false;
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,5);
+const opts = (el, arr, first) => el.innerHTML = (first ? `<option value="">${first}</option>` : '') + arr.map(a => `<option>${esc(a)}</option>`).join('');
+const clamp = n => Math.max(0, Math.min(100, parseInt(n) || 0));
+function toast(m){ const t=$('toast'); t.textContent=m; t.style.display='block'; setTimeout(()=>t.style.display='none',2500); }
+const norm = r => ({persos: (r && r.persos) || []});
+
+// ═════ DONNÉES ═════
+async function load(){
+  try { db = norm(JSON.parse(localStorage.getItem(LK))); } catch(e){}
+  render();
+  if(!BIN_ID) return;
+  try {
+    const r = await fetch(URL+'/latest',{cache:'no-store',headers:{'X-Access-Key':API_KEY}});
+    if(r.ok){ db = norm((await r.json()).record); localStorage.setItem(LK,JSON.stringify(db)); render(); }
+  } catch(e){}
+}
+async function mutate(fn){
+  if(BIN_ID){ try{ const r=await fetch(URL+'/latest',{cache:'no-store',headers:{'X-Access-Key':API_KEY}}); if(r.ok) db=norm((await r.json()).record); }catch(e){} }
+  fn(db);
+  try { localStorage.setItem(LK,JSON.stringify(db)); } catch(e){ toast('⚠️ Stockage local plein'); }
+  render();
+  if(BIN_ID){
+    try {
+      const r = await fetch(URL,{method:'PUT',headers:{'Content-Type':'application/json','X-Access-Key':API_KEY},body:JSON.stringify(db)});
+      if(!r.ok) toast('⚠️ Sauvegarde en ligne refusée (bin trop lourd ?)');
+      else toast('✓ Enregistré');
+    } catch(e){ toast('⚠️ Serveur injoignable'); }
+  } else toast('✓ Enregistré (local)');
+}
+
+// ═════ AFFICHAGE ═════
+function render(){
+  $('banner').innerHTML = BIN_ID ? '' : '<div class="banner">Mode local : les fiches ne sont visibles que sur cet appareil tant que le bin JSONBin n\'est pas configuré.</div>';
+  const q=$('q').value.toLowerCase(), v=$('fv').value, r=$('fr').value, s=$('fs').value;
+  const items = db.persos.filter(p =>
+    (!q || (p.nom+' '+(p.joueur||'')).toLowerCase().includes(q)) &&
+    (!v || p.voie===v) && (!r || p.royaume===r) && (!s || p.statut===s)
+  ).sort((a,b)=>a.nom.localeCompare(b.nom,'fr'));
+  $('count').textContent = items.length + ' fiche' + (items.length>1?'s':'') + ' sur ' + db.persos.length;
+  $('grid').innerHTML = items.length ? items.map(p => {
+    const img = p.photo && p.photo.startsWith('data:image/') ? `<img class="ph" src="${p.photo}" alt="">` : '<div class="ph">👁️</div>';
+    return `<div class="card ${open.has(p.id)||allOpen?'open':''}" data-id="${p.id}">
+      <div class="head" onclick="toggle('${p.id}')">${img}
+        <div><div class="nom">${esc(p.nom)}</div><div class="sub">${esc(p.joueur?'joué par '+p.joueur:'')}</div>
+        <div class="tags"><span class="tag">${esc(p.voie||'Inconnue')}</span><span class="tag ${p.statut}">${STATS[p.statut]||''}</span></div></div></div>
+      <div class="body">
+        <div class="sub" style="margin-top:.6rem">${esc(p.royaume||'')}</div>
+        <p class="desc">${esc(p.description)||'<i>Aucune description.</i>'}</p>
+        <div class="stat"><span>👁 Lucidité <b>${clamp(p.lucidite)}</b></span><div class="track"><div class="fill luc" style="width:${clamp(p.lucidite)}%"></div></div></div>
+        <div class="stat"><span>📖 Connaissance <b>${clamp(p.connaissance)}</b></span><div class="track"><div class="fill con" style="width:${clamp(p.connaissance)}%"></div></div></div>
+        ${isAdmin?`<div class="row"><button class="btn ghost" onclick="edit('${p.id}')">Modifier</button><button class="btn danger" onclick="del('${p.id}')">Supprimer</button></div>`:''}
+      </div></div>`;
+  }).join('') : '<p class="empty">Aucune âme ne correspond à cette recherche.</p>';
+}
+function toggle(id){ allOpen=false; $('fold').textContent='Tout déplier'; open.has(id)?open.delete(id):open.add(id); render(); }
+$('fold').onclick = () => { allOpen=!allOpen; if(!allOpen) open.clear(); $('fold').textContent = allOpen?'Tout réduire':'Tout déplier'; render(); };
+['q','fv','fr','fs'].forEach(i=>$(i).addEventListener('input',render));
+
+// ═════ ADMIN ═════
+$('adm').onclick = () => { if(isAdmin){ isAdmin=false; $('add').style.display='none'; $('adm').textContent='⚙️ Admin'; render(); } else { $('pwd').value=''; $('login').classList.add('on'); $('pwd').focus(); } };
+$('pno').onclick = () => $('login').classList.remove('on');
+$('pgo').onclick = tryLogin; $('pwd').onkeydown = e => { if(e.key==='Enter') tryLogin(); };
+function tryLogin(){
+  if($('pwd').value===ADMIN){ isAdmin=true; $('login').classList.remove('on'); $('add').style.display='inline-block'; $('adm').textContent='🔓 Quitter admin'; render(); }
+  else { $('pwd').value=''; $('pwd').placeholder='Incorrect'; }
+}
+function fillForm(p){
+  p = p || {};
+  editId = p.id || null; photo = p.photo || '';
+  $('ed-t').textContent = editId ? 'Modifier la fiche' : 'Nouvelle fiche';
+  $('e-nom').value=p.nom||''; $('e-joueur').value=p.joueur||''; $('e-voie').value=p.voie||'Inconnue';
+  $('e-roy').value=p.royaume||'Aucun'; $('e-st').value=p.statut||'vivant'; $('e-desc').value=p.description||'';
+  $('e-luc').value=clamp(p.lucidite); $('e-con').value=clamp(p.connaissance);
+  $('v-luc').textContent=$('e-luc').value; $('v-con').textContent=$('e-con').value;
+  $('pre').src = photo || ''; $('file').value='';
+  $('ed').classList.add('on');
+}
+$('add').onclick = () => fillForm();
+function edit(id){ fillForm(db.persos.find(p=>p.id===id)); }
+async function del(id){ if(confirm('Supprimer cette fiche ?')) await mutate(d=>{ d.persos=d.persos.filter(p=>p.id!==id); }); }
+$('e-cancel').onclick = () => $('ed').classList.remove('on');
+$('e-luc').oninput = () => $('v-luc').textContent=$('e-luc').value;
+$('e-con').oninput = () => $('v-con').textContent=$('e-con').value;
+$('rmph').onclick = () => { photo=''; $('pre').src=''; $('file').value=''; };
+
+// Photo : recadrage carré 160px + JPEG compressé (léger pour le bin)
+$('file').onchange = e => {
+  const f = e.target.files[0]; if(!f) return;
+  const img = new Image(), rd = new FileReader();
+  rd.onload = () => { img.onload = () => {
+    const S=160, c=document.createElement('canvas'); c.width=c.height=S;
+    const m=Math.min(img.width,img.height), sx=(img.width-m)/2, sy=(img.height-m)/2;
+    c.getContext('2d').drawImage(img,sx,sy,m,m,0,0,S,S);
+    photo = c.toDataURL('image/jpeg',0.6); $('pre').src = photo;
+  }; img.src = rd.result; };
+  rd.readAsDataURL(f);
+};
+$('e-save').onclick = async () => {
+  const nom = $('e-nom').value.trim(); if(!nom) return alert('Le nom est requis.');
+  const data = { nom, joueur:$('e-joueur').value.trim(), voie:$('e-voie').value, royaume:$('e-roy').value, statut:$('e-st').value,
+    description:$('e-desc').value.trim(), lucidite:clamp($('e-luc').value), connaissance:clamp($('e-con').value), photo };
+  $('ed').classList.remove('on');
+  await mutate(d => {
+    if(editId){ const i=d.persos.findIndex(p=>p.id===editId); if(i>=0) d.persos[i]={...d.persos[i],...data}; }
+    else d.persos.push({id:uid(),...data});
+  });
+};
+
+// ═════ INIT ═════
+opts($('fv'),VOIES,'Toutes les Voies'); opts($('fr'),ROYS,'Tous les royaumes'); opts($('fs'),Object.values(STATS),'');
+$('fs').innerHTML = '<option value="">Tous les statuts</option>' + Object.entries(STATS).map(([k,v])=>`<option value="${k}">${v}</option>`).join('');
+opts($('e-voie'),VOIES); opts($('e-roy'),ROYS);
+$('e-st').innerHTML = Object.entries(STATS).map(([k,v])=>`<option value="${k}">${v}</option>`).join('');
+(()=>{ const c=$('stars'); for(let i=0;i<80;i++){ const s=document.createElement('div'); s.className='star'; const z=Math.random()*2+.5; s.style.cssText=`width:${z}px;height:${z}px;left:${Math.random()*100}%;top:${Math.random()*100}%;--d:${2+Math.random()*4}s;--dl:${Math.random()*5}s`; c.appendChild(s); } })();
+load();
+</script>
+</body>
+</html>
