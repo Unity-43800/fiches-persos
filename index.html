@@ -103,135 +103,433 @@ input[type=range]{padding:0;accent-color:var(--vio)}
 </div></div>
 <div id="toast"></div>
 
-<script>
-// ═════ CONFIG ═════
-const BIN_ID = '6b1484d29ae09061bb9a62b8';
-const API_KEY = '$2a$10$iIX4JUFdRfmAJPc/nhnH.uDQElSUWwDLF2fze9thV5nsNpZfqaGSm';
-const ADMIN = 'fromage';
+
+// ═════ CONFIGURATION CLOUDFARE ═════
+const API = 'https://axiom-appli.dm2kgmp2ng.workers.dev';
 const LK = 'repertoire_persos_v1';
+
 const VOIES = ['Destruction','Abondance','Nihilité','Allégresse','Harmonie','Érudition','Propagation','Chasse','Beauté','Souvenir','Énigmata','Voracité','Permanence','Équilibre','Préservation','Conflit','Sans éclat','Inconnue'];
+
 const ROYS = ['Axiøm','Akropis','All Pink','Sugar Land','Falconia','Concordia','Mujiland','Atlantis','The Circcus',"L'Essaim",'Empire Lunaire','Jardin de la Mémoire','Entre-Terre','Herakhet','Aucun'];
+
 const STATS = {vivant:'Vivant·e',mort:'Mort·e',disparu:'Disparu·e',veille:'En veille'};
-const URL = 'https://api.jsonbin.io/v3/b/' + BIN_ID;
-let db = {persos:[]}, isAdmin = false, editId = null, photo = '', open = new Set(), allOpen = false;
+
+let db = {persos:[]};
+let isAdmin = false;
+let editId = null;
+let photo = '';
+let open = new Set();
+let allOpen = false;
+let adminToken = sessionStorage.getItem('axiom_token') || '';
 
 const $ = id => document.getElementById(id);
-const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,5);
-const opts = (el, arr, first) => el.innerHTML = (first ? `<option value="">${first}</option>` : '') + arr.map(a => `<option>${esc(a)}</option>`).join('');
-const clamp = n => Math.max(0, Math.min(100, parseInt(n) || 0));
-function toast(m){ const t=$('toast'); t.textContent=m; t.style.display='block'; setTimeout(()=>t.style.display='none',2500); }
-const norm = r => ({persos: (r && r.persos) || []});
 
-// ═════ DONNÉES ═════
-async function load(){
-  try { db = norm(JSON.parse(localStorage.getItem(LK))); } catch(e){}
-  render();
-  if(!BIN_ID) return;
-  try {
-    const r = await fetch(URL+'/latest',{cache:'no-store',headers:{'X-Access-Key':API_KEY}});
-    if(r.ok){ db = norm((await r.json()).record); localStorage.setItem(LK,JSON.stringify(db)); render(); }
-  } catch(e){}
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({
+  '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+}[c]));
+
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,5);
+
+const opts = (el, arr, first) =>
+  el.innerHTML = (first ? `<option value="">${first}</option>` : '') +
+  arr.map(a => `<option>${esc(a)}</option>`).join('');
+
+const clamp = n => Math.max(0, Math.min(100, parseInt(n) || 0));
+
+function toast(m) {
+  const t = $('toast');
+  t.textContent = m;
+  t.style.display = 'block';
+  setTimeout(() => t.style.display = 'none', 2500);
 }
-async function mutate(fn){
-  if(BIN_ID){ try{ const r=await fetch(URL+'/latest',{cache:'no-store',headers:{'X-Access-Key':API_KEY}}); if(r.ok) db=norm((await r.json()).record); }catch(e){} }
-  fn(db);
-  try { localStorage.setItem(LK,JSON.stringify(db)); } catch(e){ toast('⚠️ Stockage local plein'); }
-  render();
-  if(BIN_ID){
+
+function normalize(p) {
+  return {
+    ...p,
+    photo: p.photo_data || p.photo || ''
+  };
+}
+
+// ═════ COMMUNICATION AVEC CLOUDFLARE ═════
+
+async function api(path, options = {}) {
+  const headers = {
+    'Content-Type': 'application/json',
+    ...(options.headers || {})
+  };
+
+  if (adminToken) {
+    headers.Authorization = 'Bearer ' + adminToken;
+  }
+
+  const response = await fetch(API + path, {
+    ...options,
+    headers
+  });
+
+  const result = await response.json().catch(() => ({}));
+
+  if (!response.ok) {
+    throw new Error(result.error || result.message || 'Erreur serveur (' + response.status + ')');
+  }
+
+  return result;
+}
+
+// ═════ CHARGEMENT DES PERSONNAGES ═════
+
+async function load() {
+  try {
+    const result = await api('/api/characters');
+
+    db = {
+      persos: (result.personnages || []).map(normalize)
+    };
+
+    localStorage.setItem(LK, JSON.stringify(db));
+    render();
+
+  } catch (e) {
+    console.error(e);
+
     try {
-      const r = await fetch(URL,{method:'PUT',headers:{'Content-Type':'application/json','X-Access-Key':API_KEY},body:JSON.stringify(db)});
-      if(!r.ok) toast('⚠️ Sauvegarde en ligne refusée (bin trop lourd ?)');
-      else toast('✓ Enregistré');
-    } catch(e){ toast('⚠️ Serveur injoignable'); }
-  } else toast('✓ Enregistré (local)');
+      db = JSON.parse(localStorage.getItem(LK)) || {persos:[]};
+    } catch (_) {
+      db = {persos:[]};
+    }
+
+    render();
+    toast('⚠️ Impossible de charger les données');
+  }
+}
+
+// ═════ MODIFICATIONS DE LA BASE ═════
+
+async function mutate(action, data = {}) {
+  try {
+    if (action === 'create') {
+      await api('/api/characters', {
+        method: 'POST',
+        body: JSON.stringify({
+          id: data.id,
+          nom: data.nom,
+          joueur: data.joueur,
+          voie: data.voie,
+          royaume: data.royaume,
+          statut: data.statut,
+          description: data.description,
+          lucidite: data.lucidite,
+          connaissance: data.connaissance,
+          photo_data: data.photo
+        })
+      });
+    }
+
+    if (action === 'update') {
+      await api('/api/characters/' + encodeURIComponent(data.id), {
+        method: 'PATCH',
+        body: JSON.stringify({
+          nom: data.nom,
+          joueur: data.joueur,
+          voie: data.voie,
+          royaume: data.royaume,
+          statut: data.statut,
+          description: data.description,
+          lucidite: data.lucidite,
+          connaissance: data.connaissance,
+          photo_data: data.photo
+        })
+      });
+    }
+
+    if (action === 'delete') {
+      await api('/api/characters/' + encodeURIComponent(data.id), {
+        method: 'DELETE'
+      });
+    }
+
+    toast('✓ Enregistré');
+    await load();
+
+  } catch (e) {
+    console.error(e);
+    toast('⚠️ ' + e.message);
+  }
 }
 
 // ═════ AFFICHAGE ═════
-function render(){
-  $('banner').innerHTML = BIN_ID ? '' : '<div class="banner">Mode local : les fiches ne sont visibles que sur cet appareil tant que le bin JSONBin n\'est pas configuré.</div>';
-  const q=$('q').value.toLowerCase(), v=$('fv').value, r=$('fr').value, s=$('fs').value;
+
+function render() {
+  $('banner').innerHTML = '';
+
+  const q = $('q').value.toLowerCase();
+  const v = $('fv').value;
+  const r = $('fr').value;
+  const s = $('fs').value;
+
   const items = db.persos.filter(p =>
-    (!q || (p.nom+' '+(p.joueur||'')).toLowerCase().includes(q)) &&
-    (!v || p.voie===v) && (!r || p.royaume===r) && (!s || p.statut===s)
-  ).sort((a,b)=>a.nom.localeCompare(b.nom,'fr'));
-  $('count').textContent = items.length + ' fiche' + (items.length>1?'s':'') + ' sur ' + db.persos.length;
+    (!q || (p.nom + ' ' + (p.joueur || '')).toLowerCase().includes(q)) &&
+    (!v || p.voie === v) &&
+    (!r || p.royaume === r) &&
+    (!s || p.statut === s)
+  ).sort((a,b) => a.nom.localeCompare(b.nom,'fr'));
+
+  $('count').textContent =
+    items.length + ' fiche' + (items.length > 1 ? 's' : '') +
+    ' sur ' + db.persos.length;
+
   $('grid').innerHTML = items.length ? items.map(p => {
-    const img = p.photo && p.photo.startsWith('data:image/') ? `<img class="ph" src="${p.photo}" alt="">` : '<div class="ph">👁️</div>';
-    return `<div class="card ${open.has(p.id)||allOpen?'open':''}" data-id="${p.id}">
-      <div class="head" onclick="toggle('${p.id}')">${img}
-        <div><div class="nom">${esc(p.nom)}</div><div class="sub">${esc(p.joueur?'joué par '+p.joueur:'')}</div>
-        <div class="tags"><span class="tag">${esc(p.voie||'Inconnue')}</span><span class="tag ${p.statut}">${STATS[p.statut]||''}</span></div></div></div>
+    const img = p.photo && p.photo.startsWith('data:image/')
+      ? `<img class="ph" src="${p.photo}" alt="">`
+      : '<div class="ph">👁️</div>';
+
+    return `<div class="card ${open.has(p.id)||allOpen?'open':''}" data-id="${esc(p.id)}">
+      <div class="head" onclick="toggle('${esc(p.id)}')">
+        ${img}
+        <div>
+          <div class="nom">${esc(p.nom)}</div>
+          <div class="sub">${esc(p.joueur ? 'joué par '+p.joueur : '')}</div>
+          <div class="tags">
+            <span class="tag">${esc(p.voie||'Inconnue')}</span>
+            <span class="tag ${esc(p.statut)}">${STATS[p.statut]||''}</span>
+          </div>
+        </div>
+      </div>
       <div class="body">
         <div class="sub" style="margin-top:.6rem">${esc(p.royaume||'')}</div>
         <p class="desc">${esc(p.description)||'<i>Aucune description.</i>'}</p>
-        <div class="stat"><span>👁 Lucidité <b>${clamp(p.lucidite)}</b></span><div class="track"><div class="fill luc" style="width:${clamp(p.lucidite)}%"></div></div></div>
-        <div class="stat"><span>📖 Connaissance <b>${clamp(p.connaissance)}</b></span><div class="track"><div class="fill con" style="width:${clamp(p.connaissance)}%"></div></div></div>
-        ${isAdmin?`<div class="row"><button class="btn ghost" onclick="edit('${p.id}')">Modifier</button><button class="btn danger" onclick="del('${p.id}')">Supprimer</button></div>`:''}
-      </div></div>`;
+        <div class="stat">
+          <span>👁 Lucidité <b>${clamp(p.lucidite)}</b></span>
+          <div class="track"><div class="fill luc" style="width:${clamp(p.lucidite)}%"></div></div>
+        </div>
+        <div class="stat">
+          <span>📖 Connaissance <b>${clamp(p.connaissance)}</b></span>
+          <div class="track"><div class="fill con" style="width:${clamp(p.connaissance)}%"></div></div>
+        </div>
+        ${isAdmin ? `<div class="row">
+          <button class="btn ghost" onclick="edit('${esc(p.id)}')">Modifier</button>
+          <button class="btn danger" onclick="del('${esc(p.id)}')">Supprimer</button>
+        </div>` : ''}
+      </div>
+    </div>`;
   }).join('') : '<p class="empty">Aucune âme ne correspond à cette recherche.</p>';
 }
-function toggle(id){ allOpen=false; $('fold').textContent='Tout déplier'; open.has(id)?open.delete(id):open.add(id); render(); }
-$('fold').onclick = () => { allOpen=!allOpen; if(!allOpen) open.clear(); $('fold').textContent = allOpen?'Tout réduire':'Tout déplier'; render(); };
-['q','fv','fr','fs'].forEach(i=>$(i).addEventListener('input',render));
 
-// ═════ ADMIN ═════
-$('adm').onclick = () => { if(isAdmin){ isAdmin=false; $('add').style.display='none'; $('adm').textContent='⚙️ Admin'; render(); } else { $('pwd').value=''; $('login').classList.add('on'); $('pwd').focus(); } };
-$('pno').onclick = () => $('login').classList.remove('on');
-$('pgo').onclick = tryLogin; $('pwd').onkeydown = e => { if(e.key==='Enter') tryLogin(); };
-function tryLogin(){
-  if($('pwd').value===ADMIN){ isAdmin=true; $('login').classList.remove('on'); $('add').style.display='inline-block'; $('adm').textContent='🔓 Quitter admin'; render(); }
-  else { $('pwd').value=''; $('pwd').placeholder='Incorrect'; }
+function toggle(id) {
+  allOpen = false;
+  $('fold').textContent = 'Tout déplier';
+  open.has(id) ? open.delete(id) : open.add(id);
+  render();
 }
-function fillForm(p){
+
+$('fold').onclick = () => {
+  allOpen = !allOpen;
+  if (!allOpen) open.clear();
+  $('fold').textContent = allOpen ? 'Tout réduire' : 'Tout déplier';
+  render();
+};
+
+['q','fv','fr','fs'].forEach(i => $(i).addEventListener('input',render));
+
+// ═════ ADMINISTRATION ═════
+
+$('adm').onclick = () => {
+  if (isAdmin) {
+    isAdmin = false;
+    adminToken = '';
+    sessionStorage.removeItem('axiom_token');
+    $('add').style.display = 'none';
+    $('adm').textContent = '⚙️ Admin';
+    render();
+  } else {
+    $('pwd').value = '';
+    $('login').classList.add('on');
+    $('pwd').focus();
+  }
+};
+
+$('pno').onclick = () => $('login').classList.remove('on');
+
+$('pgo').onclick = tryLogin;
+$('pwd').onkeydown = e => {
+  if (e.key === 'Enter') tryLogin();
+};
+
+async function tryLogin() {
+  try {
+    const result = await api('/api/login', {
+      method: 'POST',
+      body: JSON.stringify({password:$('pwd').value})
+    });
+
+    adminToken = result.token;
+    if (!adminToken) throw new Error('Jeton de connexion absent');
+
+    sessionStorage.setItem('axiom_token', adminToken);
+
+    isAdmin = true;
+    $('login').classList.remove('on');
+    $('add').style.display = 'inline-block';
+    $('adm').textContent = '🔓 Quitter admin';
+
+    render();
+    toast('✓ Connexion administrateur');
+
+  } catch (e) {
+    console.error(e);
+    $('pwd').value = '';
+    $('pwd').placeholder = 'Mot de passe incorrect';
+    toast('⚠️ Connexion refusée');
+  }
+}
+
+// ═════ FORMULAIRE DES FICHES ═════
+
+function fillForm(p) {
   p = p || {};
-  editId = p.id || null; photo = p.photo || '';
+
+  editId = p.id || null;
+  photo = p.photo || '';
+
   $('ed-t').textContent = editId ? 'Modifier la fiche' : 'Nouvelle fiche';
-  $('e-nom').value=p.nom||''; $('e-joueur').value=p.joueur||''; $('e-voie').value=p.voie||'Inconnue';
-  $('e-roy').value=p.royaume||'Aucun'; $('e-st').value=p.statut||'vivant'; $('e-desc').value=p.description||'';
-  $('e-luc').value=clamp(p.lucidite); $('e-con').value=clamp(p.connaissance);
-  $('v-luc').textContent=$('e-luc').value; $('v-con').textContent=$('e-con').value;
-  $('pre').src = photo || ''; $('file').value='';
+
+  $('e-nom').value = p.nom || '';
+  $('e-joueur').value = p.joueur || '';
+  $('e-voie').value = p.voie || 'Inconnue';
+  $('e-roy').value = p.royaume || 'Aucun';
+  $('e-st').value = p.statut || 'vivant';
+  $('e-desc').value = p.description || '';
+
+  $('e-luc').value = clamp(p.lucidite);
+  $('e-con').value = clamp(p.connaissance);
+
+  $('v-luc').textContent = $('e-luc').value;
+  $('v-con').textContent = $('e-con').value;
+
+  $('pre').src = photo || '';
+  $('file').value = '';
+
   $('ed').classList.add('on');
 }
-$('add').onclick = () => fillForm();
-function edit(id){ fillForm(db.persos.find(p=>p.id===id)); }
-async function del(id){ if(confirm('Supprimer cette fiche ?')) await mutate(d=>{ d.persos=d.persos.filter(p=>p.id!==id); }); }
-$('e-cancel').onclick = () => $('ed').classList.remove('on');
-$('e-luc').oninput = () => $('v-luc').textContent=$('e-luc').value;
-$('e-con').oninput = () => $('v-con').textContent=$('e-con').value;
-$('rmph').onclick = () => { photo=''; $('pre').src=''; $('file').value=''; };
 
-// Photo : recadrage carré 160px + JPEG compressé (léger pour le bin)
+$('add').onclick = () => fillForm();
+
+function edit(id) {
+  fillForm(db.persos.find(p => p.id === id));
+}
+
+async function del(id) {
+  if (confirm('Supprimer cette fiche ?')) {
+    await mutate('delete', {id});
+  }
+}
+
+$('e-cancel').onclick = () => $('ed').classList.remove('on');
+
+$('e-luc').oninput = () =>
+  $('v-luc').textContent = $('e-luc').value;
+
+$('e-con').oninput = () =>
+  $('v-con').textContent = $('e-con').value;
+
+$('rmph').onclick = () => {
+  photo = '';
+  $('pre').src = '';
+  $('file').value = '';
+};
+
+// ═════ PHOTOS ═════
+
 $('file').onchange = e => {
-  const f = e.target.files[0]; if(!f) return;
-  const img = new Image(), rd = new FileReader();
-  rd.onload = () => { img.onload = () => {
-    const S=160, c=document.createElement('canvas'); c.width=c.height=S;
-    const m=Math.min(img.width,img.height), sx=(img.width-m)/2, sy=(img.height-m)/2;
-    c.getContext('2d').drawImage(img,sx,sy,m,m,0,0,S,S);
-    photo = c.toDataURL('image/jpeg',0.6); $('pre').src = photo;
-  }; img.src = rd.result; };
+  const f = e.target.files[0];
+  if (!f) return;
+
+  const img = new Image();
+  const rd = new FileReader();
+
+  rd.onload = () => {
+    img.onload = () => {
+      const S = 160;
+      const c = document.createElement('canvas');
+      c.width = c.height = S;
+
+      const m = Math.min(img.width,img.height);
+      const sx = (img.width-m)/2;
+      const sy = (img.height-m)/2;
+
+      c.getContext('2d').drawImage(img,sx,sy,m,m,0,0,S,S);
+
+      photo = c.toDataURL('image/jpeg',0.6);
+      $('pre').src = photo;
+    };
+
+    img.src = rd.result;
+  };
+
   rd.readAsDataURL(f);
 };
+
+// ═════ ENREGISTREMENT ═════
+
 $('e-save').onclick = async () => {
-  const nom = $('e-nom').value.trim(); if(!nom) return alert('Le nom est requis.');
-  const data = { nom, joueur:$('e-joueur').value.trim(), voie:$('e-voie').value, royaume:$('e-roy').value, statut:$('e-st').value,
-    description:$('e-desc').value.trim(), lucidite:clamp($('e-luc').value), connaissance:clamp($('e-con').value), photo };
+  const nom = $('e-nom').value.trim();
+
+  if (!nom) return alert('Le nom est requis.');
+
+  const data = {
+    id: editId || uid(),
+    nom,
+    joueur: $('e-joueur').value.trim(),
+    voie: $('e-voie').value,
+    royaume: $('e-roy').value,
+    statut: $('e-st').value,
+    description: $('e-desc').value.trim(),
+    lucidite: clamp($('e-luc').value),
+    connaissance: clamp($('e-con').value),
+    photo
+  };
+
+  await mutate(editId ? 'update' : 'create', data);
+
   $('ed').classList.remove('on');
-  await mutate(d => {
-    if(editId){ const i=d.persos.findIndex(p=>p.id===editId); if(i>=0) d.persos[i]={...d.persos[i],...data}; }
-    else d.persos.push({id:uid(),...data});
-  });
 };
 
-// ═════ INIT ═════
-opts($('fv'),VOIES,'Toutes les Voies'); opts($('fr'),ROYS,'Tous les royaumes'); opts($('fs'),Object.values(STATS),'');
-$('fs').innerHTML = '<option value="">Tous les statuts</option>' + Object.entries(STATS).map(([k,v])=>`<option value="${k}">${v}</option>`).join('');
-opts($('e-voie'),VOIES); opts($('e-roy'),ROYS);
-$('e-st').innerHTML = Object.entries(STATS).map(([k,v])=>`<option value="${k}">${v}</option>`).join('');
-(()=>{ const c=$('stars'); for(let i=0;i<80;i++){ const s=document.createElement('div'); s.className='star'; const z=Math.random()*2+.5; s.style.cssText=`width:${z}px;height:${z}px;left:${Math.random()*100}%;top:${Math.random()*100}%;--d:${2+Math.random()*4}s;--dl:${Math.random()*5}s`; c.appendChild(s); } })();
+// ═════ INITIALISATION ═════
+
+opts($('fv'),VOIES,'Toutes les Voies');
+opts($('fr'),ROYS,'Tous les royaumes');
+
+$('fs').innerHTML =
+  '<option value="">Tous les statuts</option>' +
+  Object.entries(STATS).map(([k,v]) =>
+    `<option value="${k}">${v}</option>`
+  ).join('');
+
+opts($('e-voie'),VOIES);
+opts($('e-roy'),ROYS);
+
+$('e-st').innerHTML = Object.entries(STATS).map(([k,v]) =>
+  `<option value="${k}">${v}</option>`
+).join('');
+
+(() => {
+  const c = $('stars');
+
+  for (let i=0;i<80;i++) {
+    const s = document.createElement('div');
+    s.className = 'star';
+
+    const z = Math.random()*2+.5;
+
+    s.style.cssText =
+      `width:${z}px;height:${z}px;left:${Math.random()*100}%;top:${Math.random()*100}%;--d:${2+Math.random()*4}s;--dl:${Math.random()*5}s`;
+
+    c.appendChild(s);
+  }
+})();
+
 load();
-</script>
+
+
 </body>
 </html>
